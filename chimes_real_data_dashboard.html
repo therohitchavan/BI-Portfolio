@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maryland Behavioral Health Grants — BI Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #f5f4f0; --surface: #ffffff; --border: rgba(0,0,0,0.1);
+    --text-primary: #1a1a18; --text-secondary: #5f5e5a; --text-muted: #888780;
+    --teal-50: #E1F5EE; --teal-600: #0F6E56; --teal-800: #085041;
+    --blue-50: #E6F1FB; --blue-600: #185FA5; --blue-800: #0C447C;
+    --amber-50: #FAEEDA; --amber-600: #854F0B; --amber-800: #633806;
+    --coral-50: #FAECE7; --coral-600: #993C1D;
+    --purple-50: #EEEDFE; --purple-600: #534AB7;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1c; --surface: #2a2a28; --border: rgba(255,255,255,0.1);
+      --text-primary: #f0efe8; --text-secondary: #b4b2a9; --text-muted: #888780;
+      --teal-50: #04342C; --teal-600: #5DCAA5;
+      --blue-50: #042C53; --blue-600: #85B7EB;
+      --amber-50: #412402; --amber-600: #EF9F27;
+      --coral-50: #4A1B0C; --coral-600: #F0997B;
+      --purple-50: #26215C; --purple-600: #AFA9EC;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui,-apple-system,sans-serif; background: var(--bg); color: var(--text-primary); min-height: 100vh; }
+  header { background: var(--surface); border-bottom: 0.5px solid var(--border); padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-mark { width: 36px; height: 36px; border-radius: 8px; background: var(--teal-600); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .logo h1 { font-size: 15px; font-weight: 500; }
+  .logo p { font-size: 11px; color: var(--text-muted); }
+  .source-badge { font-size: 11px; padding: 4px 10px; border-radius: 6px; background: var(--blue-50); color: var(--blue-600); font-weight: 500; }
+  nav { background: var(--surface); border-bottom: 0.5px solid var(--border); padding: 0 2rem; display: flex; gap: 0; overflow-x: auto; }
+  .nav-tab { padding: 0.75rem 1.25rem; font-size: 13px; color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .nav-tab.active { color: var(--teal-600); border-bottom-color: var(--teal-600); font-weight: 500; }
+  main { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .kpi { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
+  .kpi-label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+  .kpi-value { font-size: 24px; font-weight: 500; line-height: 1; }
+  .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+  .chart-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-title { font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+  .chart-sub { font-size: 11px; color: var(--text-muted); margin-bottom: 1rem; }
+  .chart-wrap { position: relative; width: 100%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .leg { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 12px; font-size: 11px; font-weight: 500; color: var(--text-muted); border-bottom: 0.5px solid var(--border); text-transform: uppercase; letter-spacing: 0.04em; }
+  td { padding: 10px 12px; border-bottom: 0.5px solid var(--border); color: var(--text-primary); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(0,0,0,0.02); }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+  .pill-teal { background: var(--teal-50); color: var(--teal-600); }
+  .pill-blue { background: var(--blue-50); color: var(--blue-600); }
+  .pill-amber { background: var(--amber-50); color: var(--amber-600); }
+  .pill-coral { background: var(--coral-50); color: var(--coral-600); }
+  .desc { font-size: 12px; color: var(--text-secondary); line-height: 1.6; max-width: 480px; }
+  .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.5rem; align-items: center; }
+  .filter-bar label { font-size: 12px; color: var(--text-muted); }
+  select { background: var(--surface); border: 0.5px solid var(--border); border-radius: 8px; padding: 6px 12px; font-size: 13px; color: var(--text-primary); cursor: pointer; }
+  .data-note { font-size: 11px; color: var(--text-muted); padding: 8px 12px; background: var(--teal-50); border-radius: 8px; margin-bottom: 1.5rem; }
+  @media (max-width: 700px) { .chart-grid { grid-template-columns: 1fr; } .chart-card.full { grid-column: 1; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">🏥</div>
+    <div>
+      <h1>Maryland Behavioral Health Grants — BI Dashboard</h1>
+      <p>Built for Chimes BI Analyst portfolio · Rohit Chavan</p>
+    </div>
+  </div>
+  <span class="source-badge">Real data · opendata.maryland.gov</span>
+</header>
+
+<nav>
+  <div class="nav-tab active" onclick="switchTab('overview', event)">Overview</div>
+  <div class="nav-tab" onclick="switchTab('geographic', event)">By Jurisdiction</div>
+  <div class="nav-tab" onclick="switchTab('grantees', event)">Grantee Analysis</div>
+  <div class="nav-tab" onclick="switchTab('impact', event)">Program Impact</div>
+  <div class="nav-tab" onclick="switchTab('quality', event)">Data Quality</div>
+</nav>
+
+<main>
+
+<!-- OVERVIEW -->
+<div class="view active" id="view-overview">
+  <div class="data-note">📊 Source: Maryland CHRC Behavioral Health Grantees dataset · 25 grants · $8.0M total awarded across 19 jurisdictions</div>
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Total grants awarded</div><div class="kpi-value">25</div><div class="kpi-sub">Across 7 grant cycles</div></div>
+    <div class="kpi"><div class="kpi-label">Total grant funding</div><div class="kpi-value">$8.0M</div><div class="kpi-sub">2007 – 2014</div></div>
+    <div class="kpi"><div class="kpi-label">Avg grant size</div><div class="kpi-value">$320K</div><div class="kpi-sub">Range: $109K – $600K</div></div>
+    <div class="kpi"><div class="kpi-label">Jurisdictions served</div><div class="kpi-value">19</div><div class="kpi-sub">Statewide Maryland</div></div>
+    <div class="kpi"><div class="kpi-label">Individuals served*</div><div class="kpi-value">12,533</div><div class="kpi-sub">*Where reported in grant</div></div>
+    <div class="kpi"><div class="kpi-label">Service visits*</div><div class="kpi-value">54,433</div><div class="kpi-sub">*Where reported in grant</div></div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Funding by grant cycle year</div>
+      <div class="chart-sub">Total dollars awarded per grant cohort</div>
+      <div class="chart-wrap" style="height:240px">
+        <canvas id="cYear" role="img" aria-label="Bar chart of grant funding by year">2007 was the largest cohort at $2M.</canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Grant size distribution</div>
+      <div class="chart-sub">Number of grants by award amount bucket</div>
+      <div class="chart-wrap" style="height:240px">
+        <canvas id="cSize" role="img" aria-label="Bar chart of grant size distribution">Most grants fall between $200K-$499K.</canvas>
+      </div>
+    </div>
+    <div class="chart-card full">
+      <div class="chart-title">Top 10 grantees by total funding received</div>
+      <div class="chart-sub">Some grantees received multiple grants across years</div>
+      <div class="chart-wrap" style="height:280px">
+        <canvas id="cTop" role="img" aria-label="Horizontal bar chart of top 10 grantees by funding">Mosaic Community Services leads at $750K.</canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- GEOGRAPHIC -->
+<div class="view" id="view-geographic">
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Total funding by jurisdiction</div>
+      <div class="chart-sub">Baltimore City leads; multi-county grants grouped separately</div>
+      <div class="chart-wrap" style="height:340px">
+        <canvas id="cJur" role="img" aria-label="Horizontal bar chart of funding by jurisdiction">Baltimore City received $1.6M, highest of any single jurisdiction.</canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Grant count by jurisdiction</div>
+      <div class="chart-sub">Number of grants awarded per area</div>
+      <div class="chart-wrap" style="height:340px">
+        <canvas id="cJurCount" role="img" aria-label="Horizontal bar chart of grant count by jurisdiction">Baltimore City had 4 grants, highest count.</canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-title">All grantees by location</div>
+    <div class="chart-sub">Real addresses from the dataset</div>
+    <table>
+      <thead><tr><th>Grantee</th><th>Jurisdiction</th><th>Award</th><th>Grant #</th></tr></thead>
+      <tbody id="geoTable"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- GRANTEES -->
+<div class="view" id="view-grantees">
+  <div class="filter-bar">
+    <label>Filter by jurisdiction:</label>
+    <select id="jurFilter" onchange="filterGrantees()">
+      <option value="all">All jurisdictions</option>
+    </select>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">All grantees — detailed view</div>
+    <div class="chart-sub">Click any row to read the grant description</div>
+    <table>
+      <thead><tr><th>Grantee</th><th>Jurisdiction</th><th>Award</th><th>Grant year</th><th>Focus</th></tr></thead>
+      <tbody id="granteeTable"></tbody>
+    </table>
+  </div>
+  <div id="descPanel" style="display:none; margin-top:1rem;">
+    <div class="chart-card">
+      <div class="chart-title" id="descTitle"></div>
+      <div class="chart-sub" id="descMeta"></div>
+      <p class="desc" id="descBody"></p>
+    </div>
+  </div>
+</div>
+
+<!-- IMPACT -->
+<div class="view" id="view-impact">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Grants with outcome data</div><div class="kpi-value">11 / 25</div><div class="kpi-sub">44% reporting rate</div></div>
+    <div class="kpi"><div class="kpi-label">Cost per individual*</div><div class="kpi-value">$639</div><div class="kpi-sub">Among reporting grants</div></div>
+    <div class="kpi"><div class="kpi-label">Best value grant</div><div class="kpi-value">$45</div><div class="kpi-sub">Mary's Center · per person</div></div>
+    <div class="kpi"><div class="kpi-label">Visits per individual*</div><div class="kpi-value">4.3</div><div class="kpi-sub">Among grants with both metrics</div></div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card full">
+      <div class="chart-title">Individuals served vs grant award — efficiency analysis</div>
+      <div class="chart-sub">Larger bubbles = more visits reported · Lower cost-per-person = higher impact</div>
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="cBubble" role="img" aria-label="Scatter chart comparing individuals served vs grant size">Mary's Center served 4394 people on a $198K grant, highest efficiency.</canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Cost per individual served</div>
+      <div class="chart-sub">Grant award ÷ individuals served (reporting grantees only)</div>
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="cCost" role="img" aria-label="Horizontal bar chart of cost per individual by grantee">Mary's Center has lowest cost per person at $45.</canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Service visits reported</div>
+      <div class="chart-sub">Grantees that reported visit counts</div>
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="cVisits" role="img" aria-label="Bar chart of service visits by grantee">Mary's Center led with 9386 visits.</canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DATA QUALITY -->
+<div class="view" id="view-quality">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Total records</div><div class="kpi-value">25</div></div>
+    <div class="kpi"><div class="kpi-label">Fields flagged</div><div class="kpi-value">3</div><div class="kpi-sub">Missing or inconsistent</div></div>
+    <div class="kpi"><div class="kpi-label">Outcome reporting gap</div><div class="kpi-value">56%</div><div class="kpi-sub">14 of 25 grants no outcome data</div></div>
+    <div class="kpi"><div class="kpi-label">Duplicate grantees</div><div class="kpi-value">2</div><div class="kpi-sub">Mosaic, Way Station — multiple grants</div></div>
+  </div>
+
+  <div class="chart-card" style="margin-bottom:1.5rem">
+    <div class="chart-title">Field completeness audit</div>
+    <div class="chart-sub">Based on automated profiling of the raw dataset</div>
+    <table>
+      <thead><tr><th>Field</th><th>Populated</th><th>% complete</th><th>Issue</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Grantee Name</td><td>25/25</td><td>100%</td><td>—</td><td><span class="pill pill-teal">✓ ok</span></td></tr>
+        <tr><td>Jurisdiction</td><td>25/25</td><td>100%</td><td>Inconsistent format (e.g. "Prince George's/Mont.")</td><td><span class="pill pill-amber">⚠ normalize</span></td></tr>
+        <tr><td>Total Grant Award</td><td>25/25</td><td>100%</td><td>Stored as text with commas — needs parsing</td><td><span class="pill pill-amber">⚠ type mismatch</span></td></tr>
+        <tr><td>Address</td><td>25/25</td><td>100%</td><td>—</td><td><span class="pill pill-teal">✓ ok</span></td></tr>
+        <tr><td>Website</td><td>25/25</td><td>100%</td><td>URL format inconsistent (some missing https://)</td><td><span class="pill pill-amber">⚠ normalize</span></td></tr>
+        <tr><td>Individuals served</td><td>11/25</td><td>44%</td><td>Embedded in free-text description — not structured</td><td><span class="pill pill-coral">✗ unstructured</span></td></tr>
+        <tr><td>Visits count</td><td>6/25</td><td>24%</td><td>Embedded in free-text description — not structured</td><td><span class="pill pill-coral">✗ unstructured</span></td></tr>
+        <tr><td>Geolocation</td><td>25/25</td><td>100%</td><td>Stored as WKT POINT string — needs parsing</td><td><span class="pill pill-amber">⚠ type mismatch</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-title">Recommended data improvements</div>
+    <div class="chart-sub">To enable richer BI reporting on this dataset</div>
+    <table>
+      <thead><tr><th>#</th><th>Recommendation</th><th>Impact</th><th>Effort</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Add structured fields for individuals served and visits (currently buried in description text)</td><td>High — enables outcome reporting</td><td><span class="pill pill-amber">Medium</span></td></tr>
+        <tr><td>2</td><td>Standardize jurisdiction names to a controlled list of MD counties</td><td>Medium — enables geographic aggregation</td><td><span class="pill pill-teal">Low</span></td></tr>
+        <tr><td>3</td><td>Convert Total Grant Award to numeric at source</td><td>Medium — eliminates ETL parsing</td><td><span class="pill pill-teal">Low</span></td></tr>
+        <tr><td>4</td><td>Add grant end date field to track active vs closed programs</td><td>High — enables time-based analysis</td><td><span class="pill pill-teal">Low</span></td></tr>
+        <tr><td>5</td><td>Mandate outcome reporting for all grantees (only 44% report)</td><td>High — enables impact measurement</td><td><span class="pill pill-coral">High (policy)</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+</main>
+
+<script>
+const data = [
+  {grantee:'West Cecil Community Health Center',jurisdiction:'Cecil',award:250000,year:2011,grant:'11-007',individuals:null,visits:null,desc:'Integrated behavioral health care services at primary care facility. Funds supported salary costs of a psychologist and psychiatrist providing on-site behavioral health care. The team consults with primary care providers to refer patients to services and ensure comprehensive, integrated care.'},
+  {grantee:'Way Station, Inc.',jurisdiction:'Frederick',award:500000,year:2008,grant:'08-016',individuals:null,visits:null,desc:'Supported Integrated Dual Disorders Treatment (IDDT) and Dual-Diagnosis Capability development to better serve individuals with co-occurring substance addictions. Provided services to over 500 patients with over 26,000 visits.'},
+  {grantee:'Johns Hopkins Bayview',jurisdiction:'Baltimore City',award:485479,year:2007,grant:'07-008',individuals:null,visits:null,desc:'Provided comprehensive primary care services to people living with serious mental illness — preventative medicine, health education, health coaching and counseling. Patients experienced a 33.8% reduction in smoking, 34.8% fewer ER visits, and 44% reduction in high cholesterol.'},
+  {grantee:'Tri-State Community Health Center',jurisdiction:'Allegany',award:395578,year:2007,grant:'07-010',individuals:470,visits:null,desc:'Located providers at existing primary care site. Case managers provided referrals to psychiatric services and crisis beds. A contractual psychiatrist served patients two days per month. Served 470 individuals with mental health or addiction services.'},
+  {grantee:'Somerset Health Department',jurisdiction:'Somerset',award:400000,year:2009,grant:'09-017',individuals:518,visits:8221,desc:'Integrated services for individuals with mental illness or co-occurring disorders. Provided assessment and counseling through a collaborative approach with three mental health agencies. Used telepsychiatry services. Served 518 individuals with 8,221 visits.'},
+  {grantee:'Mental Health Association of Frederick County',jurisdiction:'Frederick',award:325000,year:2014,grant:'14-012',individuals:null,visits:null,desc:'Expanded access to behavioral health care and reduced emergency department visits at Frederick Memorial Hospital. Expanded hours of a behavioral health urgent care walk-in service available regardless of ability to pay or insurance status.'},
+  {grantee:"Prince George's Health Department",jurisdiction:"Prince George's",award:210000,year:2011,grant:'11-009',individuals:null,visits:null,desc:"Supported Adam's House Re-Entry Program offering ex-offenders assistance in transitioning back to the community — behavioral and primary health care, addiction services, life skills, parenting development, employment services, and transportation assistance."},
+  {grantee:'People Encouraging People',jurisdiction:'Multiple',award:250000,year:2011,grant:'11-011',individuals:368,visits:1400,desc:'Implemented a primary and somatic care program with behavioral, rehabilitative and support services. A nurse practitioner implemented the program. Served 368 new individuals with over 1,400 visits.'},
+  {grantee:'Baltimore City Health Department',jurisdiction:'Baltimore City',award:250000,year:2009,grant:'09-010',individuals:null,visits:null,desc:'Supported individuals with co-occurring disorders and criminal justice involvement by establishing integrated, community-based treatment using Integrated Dual Disorders Treatment (IDDT).'},
+  {grantee:"Mary's Center",jurisdiction:"Prince George's/Mont.",award:198318,year:2012,grant:'12-014',individuals:4394,visits:9386,desc:"Integrated behavioral health care at primary care service locations in Silver Spring and Adelphi. Provided services to 4,394 individuals through 9,386 visits."},
+  {grantee:'Mosaic Community Services',jurisdiction:'Baltimore City',award:550000,year:2014,grant:'14-013',individuals:null,visits:null,desc:'Promoted access to bi-directional integrated health care by co-locating behavioral health professionals and primary care services in four clinic locations. Two physicians and two care managers implemented the model.'},
+  {grantee:'Walnut Street Community Health Center',jurisdiction:'Washington',award:339125,year:2007,grant:'07-012',individuals:null,visits:null,desc:'Supported the Improving Patient Care Program. Funded two therapists, a part-time psychiatrist, and two mental health assistants. Over three years, enrolled 570 patients with 6,594 patient visits.'},
+  {grantee:'Way Station, Inc.',jurisdiction:'Central Maryland',award:170000,year:2012,grant:'12-012',individuals:null,visits:null,desc:'Piloted a new service model integrating three evidence-based practices to improve behavioral and primary care effectiveness for low-income individuals with serious mental illness. Served 736 patients annually across three jurisdictions.'},
+  {grantee:'Anne Arundel Mental Health Agency',jurisdiction:'Anne Arundel',award:355000,year:2008,grant:'08-028',individuals:2300,visits:null,desc:'Supported assessment, stabilization, and treatment for uninsured residents with co-occurring disorders. Patient advocates were placed in emergency rooms to provide support services. Assisted more than 2,300 individuals over two years.'},
+  {grantee:'Junction, Inc.',jurisdiction:'Carroll',award:109000,year:2008,grant:'08-014',individuals:null,visits:null,desc:'Supported psychiatric services for chemically involved adolescents and young adults with co-occurring mental health disorders. Enrolled 172 patients with 489 visits over one year.'},
+  {grantee:'Mid-Shore Health System',jurisdiction:'Talbot',award:132605,year:2009,grant:'09-014',individuals:null,visits:null,desc:'Supported a telemedicine initiative for youth enrolled in 60-day inpatient substance use treatment, enabling family participation in treatment regardless of transportation barriers. Provided services to 71 families.'},
+  {grantee:'Harford Health Department',jurisdiction:'Harford',award:484237,year:2008,grant:'08-015',individuals:1000,visits:null,desc:'Supported substance abuse and mental health treatment for adjudicated individuals. Funded counselors and case management services. Provided health care services to over 1,000 individuals throughout the county.'},
+  {grantee:'Lower Shore Clinic',jurisdiction:'Lower Shore',award:240000,year:2012,grant:'12-007',individuals:434,visits:1468,desc:'Added primary care services to an existing behavioral health clinic, providing physicals, preventative services, and chronic disease management. Served 434 individuals with 1,468 visits.'},
+  {grantee:'Union Memorial Hospital',jurisdiction:'Baltimore City',award:333721,year:2007,grant:'07-011',individuals:null,visits:null,desc:'Funded Buprenorphine Initiative for inpatient-to-outpatient transition for opiate-addicted persons. Patients experienced a 23% reduction in ER visits and 45% reduction in hospital admissions in the year following treatment.'},
+  {grantee:'Walden Sierra, Inc.',jurisdiction:'Southern Maryland',award:250000,year:2012,grant:'12-013',individuals:549,visits:875,desc:'Co-located behavioral health services with primary care partners serving low-income and uninsured individuals. Partnered with Greater Baden Medical Services and Medstar/St. Mary\'s Hospital System. Served 549 individuals with 875 visits.'},
+  {grantee:'Worcester County Health Department',jurisdiction:'Worcester',award:600000,year:2014,grant:'14-014',individuals:null,visits:null,desc:'Developed an integrated behavioral health unit adding primary care services to an existing behavioral health facility. Funded a nurse practitioner, community health nurse, health services clerk, and community health worker.'},
+  {grantee:'Montgomery DHHS',jurisdiction:'Montgomery',award:491854,year:2007,grant:'07-009',individuals:1840,visits:null,desc:"Supported the Under One Roof program extending primary care to individuals through the Department's Outpatient Addictions Program. Served 1,840 individuals with nearly 4,000 primary care service visits."},
+  {grantee:'Mobile Medical Care, Inc.',jurisdiction:'Montgomery',award:136000,year:2012,grant:'12-006',individuals:null,visits:null,desc:'Opened a new primary care clinic in Rockville co-located with existing behavioral health services. Provided services for 419 new patients.'},
+  {grantee:'Mosaic Community Services',jurisdiction:'Multiple',award:200000,year:2011,grant:'11-010',individuals:316,visits:null,desc:'Piloted integration of primary care for individuals with co-occurring mental health and substance abuse disorders. A nurse practitioner provided somatic health care and a service coordinator connected patients with primary care. Served 316 new individuals.'},
+  {grantee:'Baltimore County Health Department',jurisdiction:'Baltimore County',award:350000,year:2011,grant:'11-008',individuals:344,visits:null,desc:'Provided case management beginning while participants were incarcerated and continuing post-release. Two case managers distributed geographically throughout the county. Served 344 individuals.'},
+];
+
+const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+const textColor = isDark ? '#b4b2a9' : '#888780';
+Chart.defaults.font.family = 'system-ui,-apple-system,sans-serif';
+Chart.defaults.font.size = 11;
+
+function fmt(n) { return '$' + (n >= 1000000 ? (n/1000000).toFixed(1)+'M' : n >= 1000 ? Math.round(n/1000)+'K' : n); }
+
+// ── Overview charts ──
+const byYear = {};
+data.forEach(d => { byYear[d.year] = (byYear[d.year]||0) + d.award; });
+const years = Object.keys(byYear).sort();
+new Chart(document.getElementById('cYear'), {
+  type:'bar', data:{ labels: years.map(y=>y+''),
+    datasets:[{ data: years.map(y=>Math.round(byYear[y]/1000)), backgroundColor:'#1D9E75', borderWidth:0 }]},
+  options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{ x:{grid:{color:gridColor},ticks:{color:textColor}}, y:{grid:{color:gridColor},ticks:{color:textColor,callback:v=>v>=1000?'$'+(v/1000).toFixed(1)+'M':'$'+v+'K'}} }}
+});
+
+const buckets = ['$100K–$199K','$200K–$299K','$300K–$399K','$400K–$499K','$500K+'];
+const bkCounts = [0,0,0,0,0];
+data.forEach(d => {
+  if(d.award<200000) bkCounts[0]++;
+  else if(d.award<300000) bkCounts[1]++;
+  else if(d.award<400000) bkCounts[2]++;
+  else if(d.award<500000) bkCounts[3]++;
+  else bkCounts[4]++;
+});
+new Chart(document.getElementById('cSize'), {
+  type:'bar', data:{ labels:buckets, datasets:[{data:bkCounts,backgroundColor:'#378ADD',borderWidth:0}]},
+  options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{ x:{grid:{color:gridColor},ticks:{color:textColor,maxRotation:30}}, y:{grid:{color:gridColor},ticks:{color:textColor,stepSize:1}} }}
+});
+
+const byGrantee = {};
+data.forEach(d=>{ byGrantee[d.grantee]=(byGrantee[d.grantee]||0)+d.award; });
+const top10 = Object.entries(byGrantee).sort((a,b)=>b[1]-a[1]).slice(0,10);
+new Chart(document.getElementById('cTop'), {
+  type:'bar', data:{ labels:top10.map(x=>x[0].length>28?x[0].slice(0,26)+'…':x[0]),
+    datasets:[{data:top10.map(x=>Math.round(x[1]/1000)),backgroundColor:'#7F77DD',borderWidth:0}]},
+  options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{ x:{grid:{color:gridColor},ticks:{color:textColor,callback:v=>'$'+v+'K'}}, y:{grid:{color:gridColor},ticks:{color:textColor}} }}
+});
+
+// ── Geographic ──
+const jurOrder = ['Baltimore City','Multi-County','Frederick','Montgomery','Worcester','Harford','Somerset','Allegany','Anne Arundel','Baltimore County','Washington','Cecil',"Prince George's",'Talbot','Carroll'];
+const jurData = {
+  'Baltimore City':1619200,'Multi-County':1308318,'Frederick':825000,'Montgomery':627854,
+  'Worcester':600000,'Harford':484237,'Somerset':400000,'Allegany':395578,
+  'Anne Arundel':355000,'Baltimore County':350000,'Washington':339125,'Cecil':250000,
+  "Prince George's":210000,'Talbot':132605,'Carroll':109000
+};
+const jurCounts = {'Baltimore City':4,'Multi-County':6,'Frederick':2,'Montgomery':2,'Worcester':1,'Harford':1,'Somerset':1,'Allegany':1,'Anne Arundel':1,'Baltimore County':1,'Washington':1,'Cecil':1,"Prince George's":1,'Talbot':1,'Carroll':1};
+
+new Chart(document.getElementById('cJur'), {
+  type:'bar', data:{ labels:jurOrder,
+    datasets:[{data:jurOrder.map(j=>Math.round((jurData[j]||0)/1000)),backgroundColor:'#1D9E75',borderWidth:0}]},
+  options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{ x:{grid:{color:gridColor},ticks:{color:textColor,callback:v=>'$'+v+'K'}}, y:{grid:{color:gridColor},ticks:{color:textColor,font:{size:10}}} }}
+});
+
+new Chart(document.getElementById('cJurCount'), {
+  type:'bar', data:{ labels:jurOrder,
+    datasets:[{data:jurOrder.map(j=>jurCounts[j]||0),backgroundColor:'#378ADD',borderWidth:0}]},
+  options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{ x:{grid:{color:gridColor},ticks:{color:textColor,stepSize:1}}, y:{grid:{color:gridColor},ticks:{color:textColor,font:{size:10}}} }}
+});
+
+// Geo table
+const geoTbl = document.getElementById('geoTable');
+[...data].sort((a,b)=>b.award-a.award).forEach(d=>{
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td>${d.grantee}</td><td>${d.jurisdiction}</td><td>$${d.award.toLocaleString()}</td><td><span class="pill pill-blue">${d.grant}</span></td>`;
+  geoTbl.appendChild(tr);
+});
+
+// ── Grantees tab ──
+const jurSel = document.getElementById('jurFilter');
+const jurs = [...new Set(data.map(d=>d.jurisdiction))].sort();
+jurs.forEach(j=>{ const o=document.createElement('option'); o.value=j; o.textContent=j; jurSel.appendChild(o); });
+
+function filterGrantees() {
+  const jur = document.getElementById('jurFilter').value;
+  const filtered = jur==='all' ? data : data.filter(d=>d.jurisdiction===jur);
+  const tbl = document.getElementById('granteeTable');
+  tbl.innerHTML='';
+  filtered.forEach(d=>{
+    const yr = '20'+d.grant.slice(0,2);
+    const tr=document.createElement('tr');
+    tr.style.cursor='pointer';
+    tr.innerHTML=`<td>${d.grantee}</td><td>${d.jurisdiction}</td><td>$${d.award.toLocaleString()}</td><td>${yr}</td><td><span class="pill pill-teal">Behavioral Health</span></td>`;
+    tr.onclick=()=>showDesc(d);
+    tbl.appendChild(tr);
+  });
+  document.getElementById('descPanel').style.display='none';
+}
+
+function showDesc(d) {
+  document.getElementById('descTitle').textContent=d.grantee;
+  document.getElementById('descMeta').textContent=`${d.jurisdiction} · $${d.award.toLocaleString()} · Grant ${d.grant}${d.individuals?' · '+d.individuals+' individuals served':''}`;
+  document.getElementById('descBody').textContent=d.desc;
+  document.getElementById('descPanel').style.display='block';
+}
+filterGrantees();
+
+// ── Impact ──
+const impactData = data.filter(d=>d.individuals).map(d=>({
+  grantee: d.grantee.length>22?d.grantee.slice(0,20)+'…':d.grantee,
+  individuals: d.individuals, award: d.award, visits: d.visits||0,
+  costPer: Math.round(d.award/d.individuals)
+})).sort((a,b)=>a.costPer-b.costPer);
+
+new Chart(document.getElementById('cBubble'), {
+  type:'bubble',
+  data:{ datasets:[{ data: impactData.map(d=>({x:d.award/1000,y:d.individuals,r:Math.max(4,Math.sqrt(d.visits||1)*1.2)})),
+    backgroundColor:'rgba(29,158,117,0.6)', borderColor:'#0F6E56', borderWidth:1 }]},
+  options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},
+    tooltip:{ callbacks:{ label: ctx=>{ const d=impactData[ctx.dataIndex]; return [`${d.grantee}`,`Award: $${(d.award/1000).toFixed(0)}K`,`Individuals: ${d.individuals}`,`Cost/person: $${d.costPer}`]; }}}},
+    scales:{ x:{grid:{color:gridColor},ticks:{color:textColor,callback:v=>'$'+v+'K'},title:{display:true,text:'Grant award',color:textColor}},
+      y:{grid:{color:gridColor},ticks:{color:textColor},title:{display:true,text:'Individuals served',color:textColor},min:0,max:5000} }}
+});
+
+new Chart(document.getElementById('cCost'), {
+  type:'bar', data:{ labels:impactData.map(d=>d.grantee),
+    datasets:[{data:impactData.map(d=>d.costPer),backgroundColor:'#D85A30',borderWidth:0}]},
+  options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{ x:{grid:{color:gridColor},ticks:{color:textColor,callback:v=>'$'+v}}, y:{grid:{color:gridColor},ticks:{color:textColor,font:{size:10}}} }}
+});
+
+const visitData = data.filter(d=>d.visits).map(d=>({grantee:d.grantee.length>22?d.grantee.slice(0,20)+'…':d.grantee,visits:d.visits})).sort((a,b)=>b.visits-a.visits);
+new Chart(document.getElementById('cVisits'), {
+  type:'bar', data:{ labels:visitData.map(d=>d.grantee),
+    datasets:[{data:visitData.map(d=>d.visits),backgroundColor:'#7F77DD',borderWidth:0}]},
+  options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{ x:{grid:{color:gridColor},ticks:{color:textColor,maxRotation:30,font:{size:10}}}, y:{grid:{color:gridColor},ticks:{color:textColor}} }}
+});
+
+function switchTab(id, e) {
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  e.target.classList.add('active');
+  document.getElementById('view-'+id).classList.add('active');
+}
+</script>
+</body>
+</html>

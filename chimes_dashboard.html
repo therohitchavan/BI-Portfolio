@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chimes Analytics Suite — Executive Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: rgba(0,0,0,0.1);
+    --text-primary: #1a1a18;
+    --text-secondary: #5f5e5a;
+    --text-muted: #888780;
+    --teal-50: #E1F5EE; --teal-600: #0F6E56; --teal-800: #085041;
+    --blue-50: #E6F1FB; --blue-600: #185FA5; --blue-800: #0C447C;
+    --amber-50: #FAEEDA; --amber-600: #854F0B; --amber-800: #633806;
+    --coral-50: #FAECE7; --coral-600: #993C1D; --coral-800: #712B13;
+    --purple-50: #EEEDFE; --purple-600: #534AB7; --purple-800: #3C3489;
+    --red-50: #FCEBEB; --red-600: #A32D2D;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1c; --surface: #2a2a28; --border: rgba(255,255,255,0.1);
+      --text-primary: #f0efe8; --text-secondary: #b4b2a9; --text-muted: #888780;
+      --teal-50: #04342C; --teal-600: #5DCAA5; --teal-800: #9FE1CB;
+      --blue-50: #042C53; --blue-600: #85B7EB; --blue-800: #B5D4F4;
+      --amber-50: #412402; --amber-600: #EF9F27; --amber-800: #FAC775;
+      --coral-50: #4A1B0C; --coral-600: #F0997B; --coral-800: #F5C4B3;
+      --purple-50: #26215C; --purple-600: #AFA9EC; --purple-800: #CECBF6;
+      --red-50: #501313; --red-600: #F09595;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text-primary); min-height: 100vh; }
+  header { background: var(--surface); border-bottom: 0.5px solid var(--border); padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-mark { width: 36px; height: 36px; border-radius: 8px; background: var(--teal-600); display: flex; align-items: center; justify-content: center; }
+  .logo-mark svg { width: 20px; height: 20px; fill: none; stroke: white; stroke-width: 2; }
+  .logo h1 { font-size: 16px; font-weight: 500; color: var(--text-primary); }
+  .logo p { font-size: 12px; color: var(--text-muted); }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .badge { font-size: 11px; padding: 4px 10px; border-radius: 6px; background: var(--teal-50); color: var(--teal-600); font-weight: 500; }
+  .period { font-size: 12px; color: var(--text-muted); }
+  nav { background: var(--surface); border-bottom: 0.5px solid var(--border); padding: 0 2rem; display: flex; gap: 0; }
+  .nav-tab { padding: 0.75rem 1.25rem; font-size: 13px; color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; white-space: nowrap; }
+  .nav-tab.active { color: var(--teal-600); border-bottom-color: var(--teal-600); font-weight: 500; }
+  .nav-tab:hover:not(.active) { color: var(--text-primary); }
+  main { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .kpi { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
+  .kpi-label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+  .kpi-value { font-size: 26px; font-weight: 500; color: var(--text-primary); line-height: 1; }
+  .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .kpi-up { color: #0F6E56; }
+  .kpi-down { color: #A32D2D; }
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+  .chart-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-title { font-size: 13px; font-weight: 500; color: var(--text-primary); margin-bottom: 4px; }
+  .chart-sub { font-size: 11px; color: var(--text-muted); margin-bottom: 1rem; }
+  .chart-wrap { position: relative; width: 100%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 12px; font-size: 11px; font-weight: 500; color: var(--text-muted); border-bottom: 0.5px solid var(--border); text-transform: uppercase; letter-spacing: 0.04em; }
+  td { padding: 10px 12px; border-bottom: 0.5px solid var(--border); color: var(--text-primary); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(0,0,0,0.02); }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+  .pill-teal { background: var(--teal-50); color: var(--teal-600); }
+  .pill-blue { background: var(--blue-50); color: var(--blue-600); }
+  .pill-amber { background: var(--amber-50); color: var(--amber-600); }
+  .pill-coral { background: var(--coral-50); color: var(--coral-600); }
+  .pill-red { background: var(--red-50); color: var(--red-600); }
+  .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.5rem; }
+  select { background: var(--surface); border: 0.5px solid var(--border); border-radius: 8px; padding: 6px 12px; font-size: 13px; color: var(--text-primary); cursor: pointer; }
+  .section-head { font-size: 14px; font-weight: 500; color: var(--text-primary); margin-bottom: 1rem; }
+  .alert-box { background: var(--amber-50); border: 0.5px solid var(--amber-600); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; }
+  .alert-title { font-size: 13px; font-weight: 500; color: var(--amber-600); margin-bottom: 4px; }
+  .alert-items { font-size: 12px; color: var(--amber-800); line-height: 1.8; }
+  @media (max-width: 700px) { .chart-grid { grid-column: 1; grid-template-columns: 1fr; } header { flex-direction: column; gap: 8px; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">
+      <svg viewBox="0 0 20 20"><path d="M10 3C6.13 3 3 6.13 3 10s3.13 7 7 7 7-3.13 7-7-3.13-7-7-7zm0 3a4 4 0 110 8 4 4 0 010-8z"/><path d="M10 8v2l1.5 1.5"/></svg>
+    </div>
+    <div>
+      <h1>Chimes Analytics Suite</h1>
+      <p>Business Intelligence Dashboard</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="badge">LIVE DEMO</span>
+    <span class="period">FY 2025 · Data as of Dec 31</span>
+  </div>
+</header>
+
+<nav>
+  <div class="nav-tab active" onclick="switchTab('executive')">Executive Overview</div>
+  <div class="nav-tab" onclick="switchTab('clinical')">Clinical Outcomes</div>
+  <div class="nav-tab" onclick="switchTab('billing')">Billing & Finance</div>
+  <div class="nav-tab" onclick="switchTab('incidents')">Incidents</div>
+  <div class="nav-tab" onclick="switchTab('quality')">Data Quality</div>
+</nav>
+
+<main>
+
+<!-- EXECUTIVE -->
+<div class="view active" id="view-executive">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Active clients</div><div class="kpi-value">106</div><div class="kpi-sub kpi-up">↑ 8 from prior year</div></div>
+    <div class="kpi"><div class="kpi-label">Programs operating</div><div class="kpi-value">5</div><div class="kpi-sub">Across 4 MD counties</div></div>
+    <div class="kpi"><div class="kpi-label">YTD billed</div><div class="kpi-value">$4.4M</div><div class="kpi-sub kpi-up">↑ 12% vs FY2024</div></div>
+    <div class="kpi"><div class="kpi-label">Collection rate</div><div class="kpi-value">86.5%</div><div class="kpi-sub kpi-down">↓ Below 90% target</div></div>
+    <div class="kpi"><div class="kpi-label">Avg outcome score</div><div class="kpi-value">68.1</div><div class="kpi-sub kpi-up">↑ 2.3 pts vs Q1</div></div>
+    <div class="kpi"><div class="kpi-label">Incidents (YTD)</div><div class="kpi-value">139</div><div class="kpi-sub">1 unresolved critical</div></div>
+  </div>
+
+  <div class="alert-box">
+    <div class="alert-title">⚠ Action required</div>
+    <div class="alert-items">
+      · Collection rate 86.5% is below the 90% target — $596K in uncollected revenue<br>
+      · 10.8% of client records missing primary diagnosis (data quality flag)<br>
+      · 1 critical incident unresolved beyond 30-day SLA
+    </div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Clients by program</div>
+      <div class="chart-sub">Active enrollment distribution</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#1D9E75"></div>Residential</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#378ADD"></div>Vocational</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#D85A30"></div>Behavioral</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#7F77DD"></div>Educational</div>
+      </div>
+      <div class="chart-wrap" style="height:220px"><canvas id="cProg" role="img" aria-label="Donut chart showing client distribution across 5 programs">Harborview 24, Eastside 22, BH Connect 21, Pathways 20, Community Living 19.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Funding source mix</div>
+      <div class="chart-sub">Active clients by payer</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#185FA5"></div>Medicaid</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#BA7517"></div>State grant</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#3B6D11"></div>Private</div>
+      </div>
+      <div class="chart-wrap" style="height:220px"><canvas id="cFund" role="img" aria-label="Donut chart showing funding source distribution">Medicaid 62%, State grant 24%, Private 14%.</canvas></div>
+    </div>
+    <div class="chart-card full">
+      <div class="chart-title">Monthly billed vs collected revenue — FY 2025</div>
+      <div class="chart-sub">Bar = billed · Line = collected · Gap = leakage</div>
+      <div class="chart-wrap" style="height:260px"><canvas id="cRev" role="img" aria-label="Bar and line chart showing monthly billed versus collected revenue across 2025">Shows a consistent gap of roughly 13-15% between billed and collected each month.</canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- CLINICAL -->
+<div class="view" id="view-clinical">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Assessments completed</div><div class="kpi-value">1,696</div><div class="kpi-sub">4 domains × 4 quarters</div></div>
+    <div class="kpi"><div class="kpi-label">Independence avg</div><div class="kpi-value">68.4</div><div class="kpi-sub kpi-up">↑ Highest domain</div></div>
+    <div class="kpi"><div class="kpi-label">Employment avg</div><div class="kpi-value">67.2</div><div class="kpi-sub kpi-down">↓ Lowest domain</div></div>
+    <div class="kpi"><div class="kpi-label">Clients improving</div><div class="kpi-value">71%</div><div class="kpi-sub">Q1→Q4 trajectory</div></div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card full">
+      <div class="chart-title">Outcome scores by domain — quarterly trend</div>
+      <div class="chart-sub">Average score (0–100 scale) across all active clients</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#1D9E75"></div>Independence</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#378ADD"></div>Communication</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#D85A30"></div>Employment</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#7F77DD"></div>Social</div>
+      </div>
+      <div class="chart-wrap" style="height:280px"><canvas id="cOutcome" role="img" aria-label="Line chart showing quarterly outcome scores across four domains">All domains show gradual improvement from Q1 to Q4.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Score distribution — independence domain</div>
+      <div class="chart-sub">Client spread as of Q4 2025</div>
+      <div class="chart-wrap" style="height:240px"><canvas id="cDist" role="img" aria-label="Bar chart showing score distribution for the independence domain">Bell curve centered around 65-75 range.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Outcomes by age group</div>
+      <div class="chart-sub">Average scores across youth, adult, senior</div>
+      <div class="chart-wrap" style="height:240px"><canvas id="cAge" role="img" aria-label="Grouped bar chart showing average scores by age group">Adults score highest across all domains.</canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- BILLING -->
+<div class="view" id="view-billing">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Total billed</div><div class="kpi-value">$4.41M</div></div>
+    <div class="kpi"><div class="kpi-label">Total collected</div><div class="kpi-value">$3.81M</div></div>
+    <div class="kpi"><div class="kpi-label">Revenue leakage</div><div class="kpi-value kpi-down">$596K</div></div>
+    <div class="kpi"><div class="kpi-label">Denied claims</div><div class="kpi-value">88</div><div class="kpi-sub">6.9% denial rate</div></div>
+    <div class="kpi"><div class="kpi-label">Over-payments</div><div class="kpi-value">83</div><div class="kpi-sub">Anomaly — needs review</div></div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Claim status breakdown</div>
+      <div class="chart-sub">FY 2025 all payers</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#1D9E75"></div>Paid 70%</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#378ADD"></div>Pending 15%</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#D85A30"></div>Denied 8%</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#7F77DD"></div>Adjusted 7%</div>
+      </div>
+      <div class="chart-wrap" style="height:230px"><canvas id="cClaim" role="img" aria-label="Donut chart of claim statuses">70% paid, 15% pending, 8% denied, 7% adjusted.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Collection rate by payer</div>
+      <div class="chart-sub">Target line at 90%</div>
+      <div class="chart-wrap" style="height:230px"><canvas id="cPayer" role="img" aria-label="Horizontal bar chart showing collection rate by payer">Medicaid lowest at 84%, private highest at 92%.</canvas></div>
+    </div>
+    <div class="chart-card full">
+      <div class="chart-title">Billing leakage by program — FY 2025</div>
+      <div class="chart-sub">Difference between billed and collected per program</div>
+      <div class="chart-wrap" style="height:240px"><canvas id="cLeak" role="img" aria-label="Bar chart of revenue leakage by program">Harborview Residential has highest leakage.</canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- INCIDENTS -->
+<div class="view" id="view-incidents">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Total incidents</div><div class="kpi-value">139</div></div>
+    <div class="kpi"><div class="kpi-label">Critical</div><div class="kpi-value">1</div><div class="kpi-sub kpi-down">1 unresolved</div></div>
+    <div class="kpi"><div class="kpi-label">High severity</div><div class="kpi-value">18</div></div>
+    <div class="kpi"><div class="kpi-label">Avg resolution</div><div class="kpi-value">25.2d</div><div class="kpi-sub">SLA target: 30 days</div></div>
+  </div>
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Incidents by severity</div>
+      <div class="chart-sub">FY 2025</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#888780"></div>Low</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#BA7517"></div>Medium</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#D85A30"></div>High</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#A32D2D"></div>Critical</div>
+      </div>
+      <div class="chart-wrap" style="height:230px"><canvas id="cInc" role="img" aria-label="Bar chart of incidents by severity">82 low, 38 medium, 18 high, 1 critical.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Incidents by program</div>
+      <div class="chart-sub">Per active client rate</div>
+      <div class="chart-wrap" style="height:230px"><canvas id="cIncProg" role="img" aria-label="Horizontal bar chart showing incidents per client by program">BH Connect has highest rate at 1.8 per client.</canvas></div>
+    </div>
+  </div>
+
+  <div class="chart-card" style="margin-top:1.5rem">
+    <div class="chart-title">Open incidents requiring action</div>
+    <div class="chart-sub">High and critical — unresolved</div>
+    <table>
+      <thead><tr><th>Incident ID</th><th>Program</th><th>Severity</th><th>Days open</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>#INC-0041</td><td>Behavioral Health Connect</td><td><span class="pill pill-red">critical</span></td><td>38</td><td>Escalated</td></tr>
+        <tr><td>#INC-0087</td><td>Harborview Residential</td><td><span class="pill pill-coral">high</span></td><td>22</td><td>Under review</td></tr>
+        <tr><td>#INC-0112</td><td>Community Living West</td><td><span class="pill pill-coral">high</span></td><td>15</td><td>In progress</td></tr>
+        <tr><td>#INC-0128</td><td>Eastside Vocational Hub</td><td><span class="pill pill-coral">high</span></td><td>9</td><td>Assigned</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- DATA QUALITY -->
+<div class="view" id="view-quality">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Overall completeness</div><div class="kpi-value">94.2%</div><div class="kpi-sub kpi-down">Below 98% target</div></div>
+    <div class="kpi"><div class="kpi-label">Fields flagged</div><div class="kpi-value">2</div><div class="kpi-sub">>5% null threshold</div></div>
+    <div class="kpi"><div class="kpi-label">Anomalies detected</div><div class="kpi-value">83</div><div class="kpi-sub">Over-payment records</div></div>
+    <div class="kpi"><div class="kpi-label">Last ETL run</div><div class="kpi-value">✓ 6h ago</div><div class="kpi-sub">All 5 sources loaded</div></div>
+  </div>
+
+  <div class="chart-card" style="margin-bottom:1.5rem">
+    <div class="chart-title">Data completeness by field</div>
+    <div class="chart-sub">Flagged fields shown in amber — threshold is 95%</div>
+    <table>
+      <thead><tr><th>Table</th><th>Column</th><th>Null count</th><th>% complete</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>clients</td><td>primary_diagnosis</td><td>13</td><td>89.2%</td><td><span class="pill pill-amber">⚠ flagged</span></td></tr>
+        <tr><td>incidents</td><td>resolution_days</td><td>21</td><td>84.9%</td><td><span class="pill pill-amber">⚠ expected (unresolved)</span></td></tr>
+        <tr><td>billing</td><td>collected_amount</td><td>0</td><td>100%</td><td><span class="pill pill-teal">✓ ok</span></td></tr>
+        <tr><td>outcomes</td><td>score</td><td>0</td><td>100%</td><td><span class="pill pill-teal">✓ ok</span></td></tr>
+        <tr><td>service_events</td><td>duration_minutes</td><td>0</td><td>100%</td><td><span class="pill pill-teal">✓ ok</span></td></tr>
+        <tr><td>billing</td><td>collected > billed</td><td>83</td><td>—</td><td><span class="pill pill-coral">anomaly</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-title">ETL source pipeline status</div>
+    <div class="chart-sub">Last 7-day run history</div>
+    <table>
+      <thead><tr><th>Source</th><th>Type</th><th>Last run</th><th>Rows loaded</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>EHR System</td><td>Nightly</td><td>Today 01:14</td><td>1,240</td><td><span class="pill pill-teal">✓ success</span></td></tr>
+        <tr><td>Billing Platform</td><td>Daily</td><td>Today 02:05</td><td>1,272</td><td><span class="pill pill-teal">✓ success</span></td></tr>
+        <tr><td>Incident Tracker</td><td>Real-time</td><td>06 min ago</td><td>139</td><td><span class="pill pill-teal">✓ success</span></td></tr>
+        <tr><td>Outcome Tool</td><td>Quarterly</td><td>Oct 1</td><td>1,696</td><td><span class="pill pill-teal">✓ success</span></td></tr>
+        <tr><td>Staff Scheduler</td><td>Daily</td><td>Today 02:30</td><td>3,840</td><td><span class="pill pill-teal">✓ success</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+</main>
+
+<script>
+function switchTab(id) {
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('view-' + id).classList.add('active');
+}
+
+const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+const textColor = isDark ? '#b4b2a9' : '#888780';
+
+Chart.defaults.font.family = 'system-ui, -apple-system, sans-serif';
+Chart.defaults.font.size = 11;
+
+const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const billed = [338,321,372,355,368,381,374,370,385,378,362,302];
+const collected = billed.map((v,i) => Math.round(v * [0.84,0.86,0.85,0.87,0.86,0.88,0.87,0.86,0.88,0.87,0.85,0.86][i]));
+
+// Executive — programs donut
+new Chart(document.getElementById('cProg'), {
+  type: 'doughnut',
+  data: { labels: ['Harborview','Eastside Voc.','BH Connect','Pathways Ed.','Community Living'],
+    datasets: [{ data: [24,22,21,20,19], backgroundColor: ['#1D9E75','#378ADD','#D85A30','#7F77DD','#BA7517'], borderWidth: 0 }]},
+  options: { responsive:true, maintainAspectRatio:false, plugins: { legend: { display:false } } }
+});
+
+// Executive — funding donut
+new Chart(document.getElementById('cFund'), {
+  type: 'doughnut',
+  data: { labels: ['Medicaid','State Grant','Private'],
+    datasets: [{ data: [66,25,15], backgroundColor: ['#185FA5','#BA7517','#3B6D11'], borderWidth: 0 }]},
+  options: { responsive:true, maintainAspectRatio:false, plugins: { legend: { display:false } } }
+});
+
+// Executive — revenue bar+line
+new Chart(document.getElementById('cRev'), {
+  type: 'bar',
+  data: { labels: months,
+    datasets: [
+      { label:'Billed', data: billed, backgroundColor: isDark ? '#085041' : '#9FE1CB', order:2 },
+      { label:'Collected', data: collected, type:'line', borderColor:'#1D9E75', backgroundColor:'transparent', pointRadius:3, pointBackgroundColor:'#1D9E75', order:1 }
+    ]},
+  options: { responsive:true, maintainAspectRatio:false,
+    plugins: { legend: { display:false },
+      tooltip: { callbacks: { label: ctx => ` $${ctx.parsed.y}K` } }},
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: textColor } },
+      y: { grid: { color: gridColor }, ticks: { color: textColor, callback: v => '$'+v+'K' } }
+    }}
+});
+
+// Clinical — outcome trends
+new Chart(document.getElementById('cOutcome'), {
+  type: 'line',
+  data: { labels: ['Q1 2025','Q2 2025','Q3 2025','Q4 2025'],
+    datasets: [
+      { label:'Independence', data:[65.8,66.9,67.8,68.4], borderColor:'#1D9E75', backgroundColor:'transparent', pointRadius:4, pointBackgroundColor:'#1D9E75' },
+      { label:'Communication', data:[66.1,67.0,67.8,68.3], borderColor:'#378ADD', backgroundColor:'transparent', pointRadius:4, pointBackgroundColor:'#378ADD' },
+      { label:'Employment', data:[64.5,65.8,66.5,67.2], borderColor:'#D85A30', backgroundColor:'transparent', pointRadius:4, pointBackgroundColor:'#D85A30' },
+      { label:'Social', data:[66.8,67.5,68.0,68.5], borderColor:'#7F77DD', backgroundColor:'transparent', pointRadius:4, pointBackgroundColor:'#7F77DD' },
+    ]},
+  options: { responsive:true, maintainAspectRatio:false,
+    plugins: { legend: { display:false } },
+    scales: { x: { grid: { color: gridColor }, ticks: { color: textColor } }, y: { grid: { color: gridColor }, ticks: { color: textColor }, min:60, max:75 } }}
+});
+
+// Clinical — distribution
+const buckets = ['<40','40-49','50-59','60-69','70-79','80-89','90+'];
+new Chart(document.getElementById('cDist'), {
+  type: 'bar',
+  data: { labels: buckets, datasets: [{ label:'Clients', data:[4,8,18,28,24,14,6], backgroundColor:'#7F77DD', borderWidth:0 }]},
+  options: { responsive:true, maintainAspectRatio:false, plugins: { legend: { display:false } },
+    scales: { x: { grid: { color: gridColor }, ticks: { color: textColor } }, y: { grid: { color: gridColor }, ticks: { color: textColor } } }}
+});
+
+// Clinical — age group
+new Chart(document.getElementById('cAge'), {
+  type: 'bar',
+  data: { labels: ['Youth','Adult','Senior'],
+    datasets: [
+      { label:'Independence', data:[64.2,70.1,65.8], backgroundColor:'#1D9E75' },
+      { label:'Employment', data:[61.5,70.4,58.2], backgroundColor:'#378ADD' },
+      { label:'Social', data:[66.8,69.5,67.1], backgroundColor:'#7F77DD' },
+    ]},
+  options: { responsive:true, maintainAspectRatio:false, plugins: { legend: { display:false } },
+    scales: { x: { grid: { color: gridColor }, ticks: { color: textColor } }, y: { grid: { color: gridColor }, ticks: { color: textColor }, min:55 } }}
+});
+
+// Billing — claim status donut
+new Chart(document.getElementById('cClaim'), {
+  type: 'doughnut',
+  data: { labels: ['Paid','Pending','Denied','Adjusted'],
+    datasets: [{ data:[70,15,8,7], backgroundColor:['#1D9E75','#378ADD','#D85A30','#7F77DD'], borderWidth:0 }]},
+  options: { responsive:true, maintainAspectRatio:false, plugins: { legend: { display:false } } }
+});
+
+// Billing — collection rate by payer
+new Chart(document.getElementById('cPayer'), {
+  type: 'bar',
+  data: { labels: ['Medicaid','State Grant','Private'],
+    datasets: [{ label:'Collection rate %', data:[84.2,88.5,91.8], backgroundColor:['#185FA5','#BA7517','#3B6D11'], borderWidth:0 }]},
+  options: { indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins: { legend: { display:false },
+    annotation: {} },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: textColor, callback: v => v+'%' }, min:75, max:100 },
+      y: { grid: { color: gridColor }, ticks: { color: textColor } }
+    }}
+});
+
+// Billing — leakage by program
+new Chart(document.getElementById('cLeak'), {
+  type: 'bar',
+  data: { labels: ['Harborview','Eastside Voc.','BH Connect','Pathways Ed.','Community Living'],
+    datasets: [{ label:'Leakage ($K)', data:[148,121,112,98,117], backgroundColor:'#D85A30', borderWidth:0 }]},
+  options: { responsive:true, maintainAspectRatio:false, plugins: { legend: { display:false } },
+    scales: { x: { grid: { color: gridColor }, ticks: { color: textColor } },
+      y: { grid: { color: gridColor }, ticks: { color: textColor, callback: v => '$'+v+'K' } } }}
+});
+
+// Incidents — by severity
+new Chart(document.getElementById('cInc'), {
+  type: 'bar',
+  data: { labels: ['Low','Medium','High','Critical'],
+    datasets: [{ label:'Incidents', data:[82,38,18,1], backgroundColor:['#888780','#BA7517','#D85A30','#A32D2D'], borderWidth:0 }]},
+  options: { responsive:true, maintainAspectRatio:false, plugins: { legend: { display:false } },
+    scales: { x: { grid: { color: gridColor }, ticks: { color: textColor } }, y: { grid: { color: gridColor }, ticks: { color: textColor } } }}
+});
+
+// Incidents — by program
+new Chart(document.getElementById('cIncProg'), {
+  type: 'bar',
+  data: { labels: ['BH Connect','Harborview','Community Liv.','Pathways Ed.','Eastside Voc.'],
+    datasets: [{ label:'Per client', data:[1.81,1.54,1.42,1.20,0.98], backgroundColor:'#D85A30', borderWidth:0 }]},
+  options: { indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins: { legend: { display:false } },
+    scales: { x: { grid: { color: gridColor }, ticks: { color: textColor } }, y: { grid: { color: gridColor }, ticks: { color: textColor } } }}
+});
+</script>
+</body>
+</html>
